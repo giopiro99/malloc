@@ -39,12 +39,16 @@ static inline void  print_generic_free_blocks(t_block *first_free_block, char *l
 }
 
 void    show_free_mem(){
+    pthread_mutex_lock(&malloc_zones.mutex);
+
     t_block *free_tiny_blocks = malloc_zones.first_tiny_block_free;
     t_block *free_small_blocks = malloc_zones.first_small_block_free;
     print_generic_free_blocks(free_tiny_blocks, "FREE TINY : \n");
     print_generic_free_blocks(free_small_blocks, "FREE SMALL : \n");
     if (free_tiny_blocks == NULL && free_small_blocks == NULL){
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return ;
     }
     print_str("==================FINE SHOW FREE MEM==================\n\n");
+    pthread_mutex_unlock(&malloc_zones.mutex);
 }

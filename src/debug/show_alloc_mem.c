@@ -58,9 +58,11 @@ static inline size_t  print_large_zones(){
 }
 
 void    show_alloc_mem(){
+    pthread_mutex_lock(&malloc_zones.mutex);
+
     size_t  total_allocated = 0;
     if (malloc_zones.tiny_zones == NULL && malloc_zones.small_zones == NULL && malloc_zones.large_zones == NULL){
-        print_str("==================NESSUNA ZONA ALLOCATA==================\n\n");
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return ;
     }
     total_allocated += print_generic_zones(malloc_zones.tiny_zones, "TINY : ");
@@ -68,5 +70,6 @@ void    show_alloc_mem(){
     total_allocated += print_large_zones();
     print_str("Total : ");
     print_nbr(total_allocated);
-    print_str(" bytes\n");
+    print_str(" bytes\n\n");
+    pthread_mutex_unlock(&malloc_zones.mutex);
 }

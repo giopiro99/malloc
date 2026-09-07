@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <pthread.h>
 
 //se con l operatore & l espressione ritorna 1 vuol dire che l ultimo bit e' 1 quindi occupato senno' 0 libero
 #define is_free(size) ((((size) & 1)) ? false : true)
@@ -40,6 +41,7 @@
 // Spazio totale = sizeof(t_zone=>32) + (100 * [Dimensione massima del singolo blocco])
 # define LIMIT_TINY_ZONE_AREA 128
 # define LIMIT_SMALL_ZONE_AREA 512
+
 
 # define MALLOC_ENV_VARIABLE "MALLOC_DEBUG"
 # define DEBUG_LOG_STR(msg) \
@@ -103,20 +105,20 @@ typedef struct s_zone{
 
 
 typedef struct s_malloc_zones{
-    t_zone      *tiny_zones;
-    t_zone      *small_zones;
-    t_zone      *large_zones;
+    t_zone          *tiny_zones;
+    t_zone          *small_zones;
+    t_zone          *large_zones;
 
-    t_block     *first_tiny_block_free;
-    t_block     *first_small_block_free;
+    t_block         *first_tiny_block_free;
+    t_block         *first_small_block_free;
 
-	size_t      system_pages_size;
-    size_t      tiny_mmap_pages_size;
-    size_t      small_mmap_pages_size;
+	size_t          system_pages_size;
+    size_t          tiny_mmap_pages_size;
+    size_t          small_mmap_pages_size;
 
-    bool        debug_mode;
+    bool            debug_mode;
+    pthread_mutex_t mutex;
 }   g_malloc_zones;
-
 
 extern g_malloc_zones  malloc_zones;
 

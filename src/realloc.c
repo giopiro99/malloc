@@ -7,27 +7,28 @@ static inline bool  is_edge_case(void **ptr, size_t size){
     if (ptr != NULL && size == 0){
 
         DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr");
-        ft_free(*ptr);
+        free(*ptr);
         *ptr = NULL;
         return (true);
     }
 
     if (ptr == NULL){
         DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE");
-        *ptr = ft_malloc(size);
+        *ptr = malloc(size);
         return (true);
     }
     return (false);
 }
 
 static inline void *handle_base_case(void **old_ptr, size_t size, size_t size_to_copy){
-    void *final_ptr = ft_malloc(size);
+    pthread_mutex_unlock(&malloc_zones.mutex);
+    void *final_ptr = malloc(size);
     if (!final_ptr){
         return (NULL);
     }
 
     memcpy(final_ptr, *old_ptr, size_to_copy);
-    ft_free(*old_ptr);
+    free(*old_ptr);
     return (final_ptr);
 }
 
@@ -89,31 +90,37 @@ static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, s
     return (false);
 }
 
-void    *ft_realloc(void *ptr, size_t size){
+void    *realloc(void *ptr, size_t size){
     
     if (is_edge_case(&ptr, size)){
         return (ptr);
     }
 
+    pthread_mutex_lock(&malloc_zones.mutex);
+
     t_zone  *assigned_zone = find_zone_by_ptr(ptr);
     if (assigned_zone == NULL){
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return (NULL);
     }
 
     t_block *assigned_block = find_block_by_ptr(assigned_zone, ptr);
     if (assigned_block == NULL){
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return (NULL);
     }
 
     size_t  old_user_size = get_size(assigned_block->size) - sizeof(t_block);
     if (size <= old_user_size){
-        return ptr;
+        pthread_mutex_unlock(&malloc_zones.mutex);
+        return (ptr);
     }
 
     void    *final_ptr = NULL;
 
     if (try_expand(assigned_zone, assigned_block, size)){
         final_ptr = ptr;
+        pthread_mutex_unlock(&malloc_zones.mutex);
     }
     else{
         final_ptr = handle_base_case(&ptr, size, old_user_size);

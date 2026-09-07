@@ -13,7 +13,7 @@ SRCS    = main.c $(foreach dir, $(SRC_DIRS), $(wildcard $(dir)/*.c))
 OBJS    = $(patsubst %.c, $(OBJ_DIR)/%.o, $(SRCS))
 
 CC      = cc
-CFLAGS  = -Wall -Werror -Wextra -g3
+CFLAGS  = -Wall -Werror -Wextra -g3 -lpthread
 
 VAL     = valgrind --leak-check=full --track-origins=yes
 
@@ -37,11 +37,5 @@ fclean: clean
 	rm -rf $(NAME)
 
 re: fclean all
-
-debug: CFLAGS += -g3 -DDEBUG
-debug: re
-
-val: debug
-	$(VAL) ./$(NAME)
 
 .PHONY: all clean fclean re run debug val

@@ -1,4 +1,5 @@
 #include "../includes/malloc_internal.h"
+#include <pthread.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -6,7 +7,26 @@
 #include <unistd.h>
 
 
-g_malloc_zones  malloc_zones;
+g_malloc_zones  malloc_zones = {
+    .mutex = PTHREAD_MUTEX_INITIALIZER,
+};
+
+__attribute__((destructor)) void check_leaks() {
+    bool has_leaks = false;
+    
+    if (malloc_zones.tiny_zones != NULL || 
+        malloc_zones.small_zones != NULL || 
+        malloc_zones.large_zones != NULL) {
+        has_leaks = true;
+    }
+
+    if (has_leaks) {
+        DEBUG_LOG_STR("⚠️ LEAK RILEVATI ⚠️\n");
+        show_alloc_mem();
+    } else {
+        DEBUG_LOG_STR("✅ Nessun leak rilevato.\n");
+    }
+}
 
 static inline void init_fundamental_stuffs(){
 
@@ -30,15 +50,17 @@ static inline void init_fundamental_stuffs(){
 
     malloc_zones.tiny_mmap_pages_size = ALIGN_PAGES(RAW_TINY_SIZE, malloc_zones.system_pages_size);
     malloc_zones.small_mmap_pages_size = ALIGN_PAGES(RAW_SMALL_SIZE, malloc_zones.system_pages_size);
-
 }
 
-void    *ft_malloc(size_t size){
+void    *malloc(size_t size){
     
-    
-    if (size == 0)
+    pthread_mutex_lock(&malloc_zones.mutex);
+
+    if (size == 0){
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return (NULL);
-    
+    }
+
     if (malloc_zones.system_pages_size == 0){
         init_fundamental_stuffs();
     }
@@ -51,6 +73,7 @@ void    *ft_malloc(size_t size){
     }
 
     if (final_ptr){
+        pthread_mutex_unlock(&malloc_zones.mutex);
         return (final_ptr);
     }
 
@@ -63,5 +86,6 @@ void    *ft_malloc(size_t size){
             &malloc_zones.first_small_block_free, block_size, SMALL);
     }
 
+    pthread_mutex_unlock(&malloc_zones.mutex);
     return (final_ptr);
 }
