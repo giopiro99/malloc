@@ -1,7 +1,7 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 
-static inline void  print_generic_zones(t_zone *head_zone, char *label){
-    
+static inline size_t  print_generic_zones(t_zone *head_zone, char *label){
+    size_t  total_allocated = 0;
     while (head_zone != NULL)
     {
         print_str(label);
@@ -20,15 +20,20 @@ static inline void  print_generic_zones(t_zone *head_zone, char *label){
                 print_str(" : ");
                 print_nbr(payload_size);
                 print_str("\n");
+
+                total_allocated += payload_size;
             }
 
             current_block = (t_block *)((char *)current_block + current_block_size);
         }
         head_zone = head_zone->next_zone;
     }
+
+    return (total_allocated);
 }
 
-static inline void  print_large_zones(){
+static inline size_t  print_large_zones(){
+    size_t  total_allocated = 0;
     t_zone  *large_zone = malloc_zones.large_zones;
     while (large_zone != NULL){
         print_str("LARGE :  ");
@@ -44,18 +49,24 @@ static inline void  print_large_zones(){
             print_str(" : ");
             print_nbr(payload_size);
             print_str("\n");
+
+            total_allocated += payload_size;
         }
         large_zone = large_zone->next_zone;
     }
+    return (total_allocated);
 }
 
 void    show_alloc_mem(){
+    size_t  total_allocated = 0;
     if (malloc_zones.tiny_zones == NULL && malloc_zones.small_zones == NULL && malloc_zones.large_zones == NULL){
         print_str("==================NESSUNA ZONA ALLOCATA==================\n\n");
         return ;
     }
-    print_generic_zones(malloc_zones.tiny_zones, "TINY : ");
-    print_generic_zones(malloc_zones.small_zones, "SMALL : ");
-    print_large_zones();
-    print_str("==================FINE SHOW ALLOC MEM==================\n\n");
+    total_allocated += print_generic_zones(malloc_zones.tiny_zones, "TINY : ");
+    total_allocated += print_generic_zones(malloc_zones.small_zones, "SMALL : ");
+    total_allocated += print_large_zones();
+    print_str("Total : ");
+    print_nbr(total_allocated);
+    print_str(" bytes\n");
 }

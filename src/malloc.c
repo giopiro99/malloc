@@ -1,4 +1,5 @@
 #include "../includes/malloc_internal.h"
+#include <stdlib.h>
 #include <stdio.h>
 #include <sys/mman.h>
 #include <stddef.h>
@@ -7,7 +8,16 @@
 
 g_malloc_zones  malloc_zones;
 
-void init_fundamental_stuffs(){
+static inline void init_fundamental_stuffs(){
+
+    const char    *result = getenv(MALLOC_ENV_VARIABLE);
+    if (result == NULL){
+        malloc_zones.debug_mode = false;
+    }
+    else{
+        malloc_zones.debug_mode = true;
+    }
+
     malloc_zones.tiny_zones = NULL;
     malloc_zones.small_zones = NULL;
     malloc_zones.large_zones = NULL;

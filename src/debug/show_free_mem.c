@@ -1,4 +1,4 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 
 static inline void  print_block(t_block *block, char *label, char *size_label, char *prev_size_label){
     if(block == NULL){
@@ -44,7 +44,6 @@ void    show_free_mem(){
     print_generic_free_blocks(free_tiny_blocks, "FREE TINY : \n");
     print_generic_free_blocks(free_small_blocks, "FREE SMALL : \n");
     if (free_tiny_blocks == NULL && free_small_blocks == NULL){
-        print_str("==================NESSUNA PAGINA ALLOCATA==================\n\n");
         return ;
     }
     print_str("==================FINE SHOW FREE MEM==================\n\n");

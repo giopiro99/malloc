@@ -44,6 +44,8 @@ void    test_large_malloc(){
     char *large_ptr5 = ft_malloc(large_size);
 
     initialize_ptr(large_ptr, large_ptr1, large_ptr2, large_ptr3, large_ptr4, large_ptr5, large_size);
+
+    large_ptr1 = ft_realloc(large_ptr1, 5000000);
     show_alloc_mem();
 
     free_ptr(large_ptr, large_ptr1, large_ptr2, large_ptr3, large_ptr4, large_ptr5);
@@ -62,6 +64,7 @@ void    test_small_malloc(){
     
     initialize_ptr(small_ptr, small_ptr1, small_ptr2, small_ptr3, small_ptr4, small_ptr5, small_size);
 
+    small_ptr1 = ft_realloc(small_ptr1, 400);
     show_alloc_mem();
 
     free_ptr(small_ptr, small_ptr1, small_ptr2, small_ptr3, small_ptr4, small_ptr5);
@@ -81,7 +84,7 @@ void    test_tiny_malloc(){
     
     initialize_ptr(tiny_ptr, tiny_ptr1, tiny_ptr2, tiny_ptr3, tiny_ptr4, tiny_ptr5, tiny_size);
 
-    tiny_ptr = ft_realloc(tiny_ptr, 5);
+    tiny_ptr = ft_realloc(tiny_ptr, 50);
     show_alloc_mem();
 
     free_ptr(tiny_ptr, tiny_ptr1, tiny_ptr2, tiny_ptr3, tiny_ptr4, tiny_ptr5);

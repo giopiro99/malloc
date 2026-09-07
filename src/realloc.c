@@ -5,18 +5,15 @@
 
 static inline bool  is_edge_case(void **ptr, size_t size){
     if (ptr != NULL && size == 0){
-        #ifdef DEBUG
-            print_str("realloc chiamata con ptr valido e size == 0, LIBERO ptr");
-        #endif
+
+        DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr");
         ft_free(*ptr);
         *ptr = NULL;
         return (true);
     }
 
     if (ptr == NULL){
-        #ifdef DEBUG
-            print_str("realloc chiamata con ptr NULL alloco SIZE");
-        #endif
+        DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE");
         *ptr = ft_malloc(size);
         return (true);
     }
@@ -46,6 +43,17 @@ static inline void  merge_next_block(t_block **first_free_block, t_block *assign
     assigned_block->size = new_size;
 }
 
+static inline void  split_next_block(t_block **first_free_block, t_zone *assigned_zone, t_block *assigned_block,
+    t_block *next_block, size_t sum_size, size_t required_size, ZONE_AREA area){
+    remove_block_from_free_list(first_free_block, next_block);
+
+    size_t  remaining_size = sum_size - required_size;
+    t_block *new_free_block = (t_block *)((char *)assigned_block + required_size);
+    initialize_free_block(new_free_block, required_size, remaining_size, area);
+    add_new_free_block(first_free_block, new_free_block);
+    try_to_update_prev_size(new_free_block, assigned_zone);
+}
+
 static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, size_t size){
     if (assigned_zone->zone_area == LARGE) {
         return (false);
@@ -63,6 +71,11 @@ static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, s
         t_block **first_free_block = assigned_zone->zone_area == TINY ? &malloc_zones.first_tiny_block_free : &malloc_zones.first_small_block_free;
         if (sum_size >= required_size){
             if (sum_size - required_size > sizeof(t_block)){
+                // qua devo splittare e prendere solo i byte che mi servono
+                split_next_block(first_free_block, assigned_zone, assigned_block, next_block, sum_size, required_size, area);
+                assigned_block->size = required_size;
+                set_allocated(assigned_block->size);
+                set_zone(assigned_block->size, area);
                 return (true);
             }
             else{

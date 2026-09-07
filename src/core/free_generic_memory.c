@@ -1,23 +1,5 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 #include <sys/mman.h>
-
-t_block    *find_block_by_ptr(t_zone *assigned_zone, void *ptr){
-    t_block *current_block = (t_block *)((char *)assigned_zone + sizeof(t_zone));
-    void    *start_zone = (void *)assigned_zone;
-    void    *end_zone = (void *)((char *)assigned_zone + assigned_zone->zone_size);
-    while ((void *)current_block > start_zone && (void *)current_block < end_zone){
-        if ((void *)current_block > ptr){
-            break ;
-        }
-
-        if (current_block->payload.data == ptr){
-            return (current_block);
-        }
-        current_block = (t_block *)((char *)current_block + get_size(current_block->size));
-    }
-
-    return (NULL);
-}
 
 static inline void  remove_all_free_blocks_and_delete_zone(t_block **first_free_blocks, t_zone *assigned_zone, void *end_zone){
     t_block *current_block = (t_block *)((char *)assigned_zone + sizeof(t_zone));
@@ -79,13 +61,11 @@ void    try_free_generic_memory(t_zone *assigned_zone, void *ptr){
     void    *end_zone = ((char *)assigned_zone + assigned_zone->zone_size);
     
     if (assigned_block == NULL){
-        #ifdef DEBUG
-            print_str("blocco da eliminare non trovato, indirizzo ptr=");
-            print_hex_address(ptr);
-            print_str("\n");
-            print_str("indirizzo zona=");
-            print_hex_address(assigned_zone);
-        #endif
+        DEBUG_LOG_STR("blocco da eliminare non trovato, indirizzo ptr=");
+        DEBUG_LOG_HEX(ptr);
+        DEBUG_LOG_STR("\n");
+        DEBUG_LOG_STR("indirizzo zona=");
+        DEBUG_LOG_HEX(assigned_zone);
         return;
     }
 

@@ -1,4 +1,4 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 #include <sys/mman.h>
 #include <errno.h>
 
@@ -9,9 +9,7 @@ void    *alloc_large_area(size_t block_size){
 
     void *ptr = mmap(NULL, aligned_page_size, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
     if (ptr == MAP_FAILED){
-        #ifdef DEBUG
-            print_str("DEBUG: mmap fallita dentro alloc_large_area\n");
-        #endif
+        DEBUG_LOG_STR("DEBUG: mmap fallita dentro alloc_large_area\n");
         perror("mmap");
         errno = ENOMEM;
         return (NULL);

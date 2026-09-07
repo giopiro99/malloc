@@ -1,12 +1,10 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 #include <errno.h>
 #include <sys/mman.h>
 
 static inline void    *request_new_page(t_zone **head_zone, t_block **first_free_block, size_t block_size, ZONE_AREA area){
     
-    #ifdef DEBUG
-        print_str("richiesta di una nuova pagina di memoria in corso\n");
-    #endif
+    DEBUG_LOG_STR("richiesta di una nuova pagina di memoria in corso\n");
 
     void    *final_ptr = NULL;
     size_t  zone_size = 0;
@@ -20,10 +18,8 @@ static inline void    *request_new_page(t_zone **head_zone, t_block **first_free
     }
 
     if (final_ptr == MAP_FAILED){
-        #ifdef DEBUG
-            print_str("errore in mmap per zona tiny/small:\nblocco richiesto=");
-            print_nbr(block_size);
-        #endif
+        DEBUG_LOG_STR("errore in mmap per zona tiny/small:\nblocco richiesto=");
+        DEBUG_LOG_NBR(block_size);
         errno = ENOMEM;
         perror("mmap");
         return (NULL);

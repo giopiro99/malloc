@@ -1,4 +1,4 @@
-#include "../includes/malloc_internal.h"
+#include "../../includes/malloc_internal.h"
 #include <sys/mman.h>
 
 void    try_free_large_ptr(t_zone *assigned_zone, void* ptr){
@@ -8,11 +8,9 @@ void    try_free_large_ptr(t_zone *assigned_zone, void* ptr){
         return_memory_to_kernel(assigned_zone);
     }
     else{
-        #ifdef DEBUG
-            print_str("puntatore a payload errato indirizzo ptr=");
-            print_hex_address(ptr);
-            print_str("indirizzo payload=");
-            print_hex_address(assigned_block->payload.data);
-        #endif
+        DEBUG_LOG_STR("puntatore a payload errato indirizzo ptr=");
+        DEBUG_LOG_HEX(ptr);
+        DEBUG_LOG_STR("indirizzo payload=");
+        DEBUG_LOG_HEX(assigned_block->payload.data);
     }
 }

@@ -3,9 +3,14 @@ NAME    = malloc
 SRC_DIR = src
 OBJ_DIR = obj
 
-SRCS    = main.c $(wildcard $(SRC_DIR)/*.c)
+# Definisci le tue cartelle
+SRC_DIRS = $(SRC_DIR) $(SRC_DIR)/core $(SRC_DIR)/utils $(SRC_DIR)/debug
 
-OBJS    = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
+# Cerca tutti i .c in quelle cartelle
+SRCS    = main.c $(foreach dir, $(SRC_DIRS), $(wildcard $(dir)/*.c))
+
+# Trasforma i percorsi .c in obj/.o (es: src/core/file.c -> obj/src/core/file.o)
+OBJS    = $(patsubst %.c, $(OBJ_DIR)/%.o, $(SRCS))
 
 CC      = cc
 CFLAGS  = -Wall -Werror -Wextra -g3
@@ -17,11 +22,10 @@ all: $(NAME)
 $(NAME): $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+# Crea dinamicamente le sottocartelle dentro obj/ usando $(dir $@)
+$(OBJ_DIR)/%.o: %.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-
-$(OBJ_DIR):
-	mkdir -p $(OBJ_DIR)
 
 run: $(NAME)
 	./$(NAME)

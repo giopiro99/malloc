@@ -41,6 +41,28 @@
 # define LIMIT_TINY_ZONE_AREA 128
 # define LIMIT_SMALL_ZONE_AREA 512
 
+# define MALLOC_ENV_VARIABLE "MALLOC_DEBUG"
+# define DEBUG_LOG_STR(msg) \
+    do{ \
+        if (malloc_zones.debug_mode){ \
+            print_str(msg); \
+        } \
+    } while(0)
+
+# define DEBUG_LOG_HEX(hex) \
+    do{ \
+        if (malloc_zones.debug_mode){ \
+            print_hex_address(hex); \
+        } \
+    } while(0)
+
+# define DEBUG_LOG_NBR(nbr) \
+    do{ \
+        if (malloc_zones.debug_mode){ \
+            print_nbr(nbr); \
+        } \
+    } while(0)
+
 typedef enum{
 	TINY, //00
 	SMALL, //01
@@ -81,22 +103,24 @@ typedef struct s_zone{
 
 
 typedef struct s_malloc_zones{
-    t_zone  *tiny_zones;
-    t_zone  *small_zones;
-    t_zone  *large_zones;
+    t_zone      *tiny_zones;
+    t_zone      *small_zones;
+    t_zone      *large_zones;
 
-    t_block *first_tiny_block_free;
-    t_block *first_small_block_free;
+    t_block     *first_tiny_block_free;
+    t_block     *first_small_block_free;
 
-	size_t	system_pages_size;
-    size_t  tiny_mmap_pages_size;
-    size_t  small_mmap_pages_size;
+	size_t      system_pages_size;
+    size_t      tiny_mmap_pages_size;
+    size_t      small_mmap_pages_size;
+
+    bool        debug_mode;
 }   g_malloc_zones;
 
 
 extern g_malloc_zones  malloc_zones;
 
-//boolean utils
+//boolean_utils.c
 bool    is_tiny_area(size_t size);
 bool    is_small_area(size_t size);
 bool    is_large_area(size_t size);
@@ -105,34 +129,36 @@ bool    is_large_area(size_t size);
 void    try_free_large_ptr(t_zone *assigned_zone, void* ptr);
 void    try_free_generic_memory(t_zone *assigned_area, void *ptr);
 
-//free utils
-void    delete_zone_from_list(t_zone **head_zone, t_zone *zone_to_delete);
-t_zone  *find_zone_by_ptr(void *ptr);
-void    return_memory_to_kernel(t_zone *assigned_zone);
+//block_utils.c
+void    *handle_perfect_fit(t_block **first_free_block, t_block *block);
+void    split_block(t_block **first_free_block, t_block *free_block, t_zone *assigned_zone, size_t block_size);
+void    initialize_block(t_block *new_block, size_t prev_size, size_t block_size, ZONE_AREA area);
 t_block *find_block_by_ptr(t_zone *assigned_zone, void *ptr);
+void    try_to_update_prev_size(t_block *block, t_zone *assigned_zone);
 
-//malloc functions
+//free_list.c
+void    remove_block_from_free_list(t_block **first_free_block, t_block *block);
+void    add_new_free_block(t_block **first_free_block, t_block *new_free_block);
+void    initialize_free_block(t_block *new_free_block, size_t prev_size, size_t free_block_size, ZONE_AREA area);
+
+//return_memory.c
+void    return_memory_to_kernel(t_zone *assigned_zone);
+
+//zone_utils.c
+t_zone  *find_zone_by_ptr(void *ptr);
+t_zone  *get_zone_from_block(t_zone **head_zone, t_block *block);
+void    delete_zone_from_list(t_zone **head_zone, t_zone *zone_to_delete);
+void    initialize_zone(t_zone **head_zone, t_zone *new_zone, ZONE_AREA area, size_t zone_size);
+
+//core
 void    *alloc_large_area(size_t block_size);
 void    *request_generic_memory(t_zone **head_zone, t_block **first_free_block, size_t block_size,  ZONE_AREA area);
 
-//malloc utils
-void    initialize_zone(t_zone **head_zone, t_zone *new_zone, ZONE_AREA area, size_t zone_size);
-void    initialize_block(t_block *new_block, size_t prev_size, size_t block_size, ZONE_AREA area);
-void    initialize_free_block(t_block *new_free_block, size_t prev_size, size_t free_block_size, ZONE_AREA area);
-void    add_new_free_block(t_block **first_free_block, t_block *new_free_block);
-
-//malloc generic memory utils
-void    split_block(t_block **first_free_block, t_block *free_block, t_zone *assigned_zone, size_t block_size);
-void    *handle_perfect_fit(t_block **first_free_block, t_block *block);
-t_zone  *get_zone_from_block(t_zone **head_zone, t_block *block);
-void    remove_block_from_free_list(t_block **first_free_block, t_block *block);
-
-//print utils
+//debug
 void    print_str(char *str);
 void    print_nbr(size_t n);
 void    print_hex_address(void *ptr);
-
-//memory view utils
 void    show_alloc_mem();
 void    show_free_mem();
+
 #endif
