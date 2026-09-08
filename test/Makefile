@@ -24,7 +24,7 @@ $(BIN_DIR)/$(NAME2): $(NAME2).c | $(BIN_DIR)
 	$(CC) $(CFLAGS) $< $(LDFLAGS) -o $@
 
 $(BIN_DIR)/$(NAME3): $(NAME3).c | $(BIN_DIR)
-	$(CC) $(CFLAGS) $< $(LDFLAGS) -o $@
+	$(CC) $(CFLAGS) $< $(LDFLAGS) -lpthread -o $@
 
 $(BIN_DIR)/$(NAME4): $(NAME4).c | $(BIN_DIR)
 	$(CC) $(CFLAGS) $< $(LDFLAGS) -o $@

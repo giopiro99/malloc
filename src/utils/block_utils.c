@@ -1,5 +1,17 @@
 #include "../../includes/malloc_internal.h"
 
+/**
+ * @brief Assegna un blocco libero all'utente senza partizionarlo.
+ * 
+ * Viene invocata quando la dimensione richiesta combacia perfettamente con il blocco 
+ * libero, oppure quando lo scarto generato da un eventuale split sarebbe talmente 
+ * piccolo (minore o uguale a sizeof(t_block)) da non poter formare un nuovo blocco 
+ * indipendente valido.
+ * 
+ * @param first_free_block Puntatore alla testa della lista dei blocchi liberi.
+ * @param block Il blocco da assegnare.
+ * @return void* Puntatore al payload assegnato.
+ */
 void    *handle_perfect_fit(t_block **first_free_block, t_block *block){
     void    *final_ptr = NULL;
 
@@ -10,6 +22,14 @@ void    *handle_perfect_fit(t_block **first_free_block, t_block *block){
     return (final_ptr);
 }
 
+/**
+ * @brief Aggiorna il metadato spaziale del blocco fisicamente adiacente.
+ * 
+ * Mantiene aggiornato il campo prev_size del vicino di destra. Questa informazione 
+ * è fondamentale per garantire che la funzione free() possa eseguire il coalescing 
+ * all'indietro in tempo costante O(1). La funzione verifica rigorosamente che 
+ * il blocco successivo non oltrepassi il confine di memoria della zona allocata.
+ */
 void  try_to_update_prev_size(t_block *block, t_zone *assigned_zone){
     void    *end_zone = (void *)((char *)assigned_zone + assigned_zone->zone_size);
     size_t  block_size = get_size(block->size);
@@ -22,6 +42,13 @@ void  try_to_update_prev_size(t_block *block, t_zone *assigned_zone){
     next_block->prev_size = block_size;
 }
 
+/**
+ * @brief Suddivide un blocco libero per ridurre la frammentazione interna.
+ * 
+ * Quando un blocco libero è significativamente più grande della memoria richiesta, 
+ * viene ritagliato. La porzione eccedente viene formattata con un nuovo header 
+ * (t_block) e reinserita nella lista dei blocchi liberi.
+ */
 void    split_block(t_block **first_free_block, t_block *free_block, t_zone *assigned_zone, size_t block_size){
 
     remove_block_from_free_list(first_free_block, free_block);
@@ -33,7 +60,6 @@ void    split_block(t_block **first_free_block, t_block *free_block, t_zone *ass
     initialize_free_block(new_free_block, block_size, free_block_size, area);
     add_new_free_block(first_free_block, new_free_block);
 
-    //devo aggiornare il prev size del blocco successivo a quello che e' diventato libero
     try_to_update_prev_size(new_free_block, assigned_zone);
 }
 
@@ -44,6 +70,14 @@ void    initialize_block(t_block *new_block, size_t prev_size, size_t block_size
     set_zone(new_block->size, area);
 }
 
+/**
+ * @brief Valida un puntatore utente e ne recupera i metadati associati.
+ * 
+ * Meccanismo di sicurezza essenziale per free() e realloc(). Scansiona linearmente 
+ * la zona di memoria: se il puntatore fornito non corrisponde esattamente all'inizio 
+ * di un payload valido, la ricerca fallisce. Questo previene corruzioni dell'heap 
+ * causate da puntatori disallineati, doppi free o memory leak fittizi.
+ */
 t_block    *find_block_by_ptr(t_zone *assigned_zone, void *ptr){
     t_block *current_block = (t_block *)((char *)assigned_zone + sizeof(t_zone));
     void    *start_zone = (void *)assigned_zone;

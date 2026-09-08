@@ -2,6 +2,12 @@
 #include "../includes/malloc_internal.h"
 #include "../includes/malloc.h"
 
+/**
+ * @brief Gestisce i comportamenti definiti dallo standard POSIX per edge cases.
+ * 
+ * Se size è 0, realloc si comporta come free().
+ * Se ptr è NULL, realloc si comporta come malloc().
+ */
 static inline bool  is_edge_case(void **ptr, size_t size){
     if (ptr != NULL && size == 0){
 
@@ -19,6 +25,13 @@ static inline bool  is_edge_case(void **ptr, size_t size){
     return (false);
 }
 
+/**
+ * @brief Fallback standard: alloca, copia e libera (Out-of-place realloc).
+ * 
+ * Viene invocata quando l'espansione in-place fallisce.
+ * Sblocca preventivamente il mutex prima di chiamare malloc() per 
+ * evitare un deadlock, poiché malloc tenterà a sua volta di acquisire lo stesso lock.
+ */
 static inline void *handle_base_case(void **old_ptr, size_t size, size_t size_to_copy){
     pthread_mutex_unlock(&malloc_zones.mutex);
     void *final_ptr = malloc(size);
@@ -43,6 +56,14 @@ static inline void  merge_next_block(t_block **first_free_block, t_block *assign
     assigned_block->size = new_size;
 }
 
+/**
+ * @brief Assorbe un frammento del blocco libero adiacente durante un'espansione.
+ * 
+ * Se lo spazio del blocco libero adiacente è maggiore del necessario, viene 
+ * diviso (split)[cite: 1]. La parte necessaria viene annessa al blocco corrente, 
+ * mentre il residuo viene riformattato come nuovo blocco libero e reinserito 
+ * nella free-list globale[cite: 1].
+ */
 static inline void  split_next_block(t_block **first_free_block, t_zone *assigned_zone, t_block *assigned_block,
     t_block *next_block, size_t sum_size, size_t required_size, ZONE_AREA area){
     remove_block_from_free_list(first_free_block, next_block);
@@ -54,6 +75,17 @@ static inline void  split_next_block(t_block **first_free_block, t_zone *assigne
     try_to_update_prev_size(new_free_block, assigned_zone);
 }
 
+/**
+ * @brief Tenta di espandere il blocco fondendolo con lo spazio libero adiacente.
+ * 
+ * Core optimization: controlla se il blocco fisicamente successivo è libero e 
+ * ha abbastanza spazio per soddisfare la nuova dimensione[cite: 1]. Questo evita 
+ * le costose chiamate di sistema (mmap) e le copie lineari di memoria (memcpy).
+ * L'ottimizzazione è disabilitata per le zone LARGE[cite: 1], che per design 
+ * richiedono sempre riallocazioni dedicate.
+ * 
+ * @return true se l'espansione in-place ha avuto successo, false altrimenti.
+ */
 static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, size_t size){
     if (assigned_zone->zone_area == LARGE) {
         return (false);
@@ -89,17 +121,18 @@ static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, s
     return (false);
 }
 
-static inline ZONE_AREA  get_area_from_size(size_t size){
-    if (is_tiny_area(size)) return TINY;
-
-    if (is_small_area(size)) return SMALL;
-
-    return (LARGE);
-}
-
+/**
+ * @brief Riduce le dimensioni di un blocco precedentemente allocato.
+ * 
+ * Se la nuova dimensione appartiene a una categoria inferiore (es. da SMALL a TINY), 
+ * il blocco viene riallocato completamente altrove per rispettare i vincoli di zona[cite: 1].
+ * Se rimane nella stessa categoria, il blocco viene ridimensionato sul posto e 
+ * lo spazio in eccesso in coda viene convertito in un nuovo blocco libero[cite: 1], 
+ * riducendo la frammentazione interna.
+ */
 static inline void  reduce_ptr(void **ptr, t_zone *assigned_zone, t_block *assigned_block, size_t old_user_size, size_t new_size){
-    ZONE_AREA new_area = get_area_from_size(new_size);
-    ZONE_AREA old_area = get_area_from_size(old_user_size);
+    ZONE_AREA new_area = get_zone_from_size(new_size);
+    ZONE_AREA old_area = get_zone_from_size(old_user_size);
 
     if (new_area == old_area){
         size_t  required_old_size = ALIGN_16(old_user_size + sizeof(t_block));
@@ -132,6 +165,18 @@ static inline void  reduce_ptr(void **ptr, t_zone *assigned_zone, t_block *assig
     }
 }
 
+/**
+ * @brief Rialloca un blocco di memoria, ottimizzando le operazioni in-place quando possibile.
+ * 
+ * Il flusso architetturale gestisce prima i casi limite (size 0 o ptr NULL). 
+ * Successivamente, valida rigorosamente il puntatore tramite find_zone_by_ptr() e 
+ * find_block_by_ptr() per prevenire attacchi o crash. Se possibile, riduce o 
+ * espande il blocco sul posto; altrimenti, esegue un'allocazione ex-novo seguita da memcpy.
+ * 
+ * @param ptr Puntatore al blocco di memoria precedentemente allocato.
+ * @param size Nuova dimensione richiesta dall'utente.
+ * @return void* Puntatore alla memoria riallocata, o NULL in caso di fallimento.
+ */
 void    *realloc(void *ptr, size_t size){
     
     if (is_edge_case(&ptr, size)){

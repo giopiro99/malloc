@@ -6,44 +6,131 @@
 #include <stdio.h>
 #include <pthread.h>
 
-//se con l operatore & l espressione ritorna 1 vuol dire che l ultimo bit e' 1 quindi occupato senno' 0 libero
+/**
+ * @def is_free(size)
+ * @brief Verifica se il blocco di memoria è libero leggendo il flag di stato.
+ *
+ * @note Meccanismo bitwise: Applica l'operatore AND logico (&) con 1 per isolare 
+ * il bit meno significativo. Se il bit è 1, il blocco è occupato (restituisce false). 
+ * Se il bit è 0, il blocco è libero (restituisce true).
+ */
 #define is_free(size) ((((size) & 1)) ? false : true)
-//settiamo l ultimo bit a 0 invertendo 1 con ~
+
+/**
+ * @def set_free(size)
+ * @brief Imposta lo stato del blocco come "libero".
+ *
+ * @note Meccanismo bitwise: Inverte 1 (00000001) in ~1 (11111110) e applica 
+ * l'operatore AND (&) alla size. Questo forza il bit meno significativo a 0 
+ * per marcare il blocco come libero, lasciando intatti tutti gli altri bit.
+ */
 #define set_free(size) ((size) &= ~1)
-//settiamo l ultimo bit a 1 usando |
+
+/**
+ * @def set_allocated(size)
+ * @brief Imposta lo stato del blocco come "occupato".
+ *
+ * @note Meccanismo bitwise: Applica l'operatore OR logico (|) con 1 (00000001). 
+ * Questo forza esclusivamente il bit meno significativo a 1 (flag di allocazione), 
+ * senza alterare la grandezza reale del blocco o gli altri flag.
+ */
 #define set_allocated(size) ((size) |= 1)
-// 6 in binario e' 0110 quindi invertendo 6 azzeriamo quei bit di size a 0 e poi con << 1 mettiamo la nuova zona che e' rappresentata da
-// 00 TINY, 01 SMALL, 10 LARGE
+
+/**
+ * @def set_zone(size, zone)
+ * @brief Memorizza il tipo di zona (TINY, SMALL, LARGE) nei metadati del blocco.
+ *
+ * Sfrutta i bit in posizione 1 e 2 (partendo dal bit 0) per immagazzinare 
+ * il valore dell'enum ZONE_AREA: 00 per TINY, 01 per SMALL, 10 per LARGE.
+ *
+ * @note Meccanismo bitwise: 6 in binario è 0110. L'operazione `& ~6` azzera 
+ * i bit in posizione 1 e 2 per "pulire" lo spazio. Poi si esegue uno shift a 
+ * sinistra della variabile `zone` (`zone << 1`) per allinearla a quei due bit 
+ * e la si sovrascrive con l'operatore OR (|).
+ */
 #define set_zone(size, zone) ((size) = ((size) & ~6) | ((zone) << 1))
-// confrontiamo i bit ZZ con 6 isolandoli. Poi shiftiamo a destra di 1 (>> 1) 
-// per riportare il valore al suo stato originale (0, 1 o 2) facendolo 
-// combaciare con i valori dell'enum ZONE_AREA.
+
+/**
+ * @def get_zone(size)
+ * @brief Estrae il tipo di zona del blocco leggendo i flag nei metadati.
+ *
+ * @note Meccanismo bitwise: Applica una maschera AND con 6 (0110 in binario) 
+ * per isolare i bit in posizione 1 e 2. Lo shift a destra di 1 (`>> 1`) 
+ * riporta il numero estratto alla sua forma originale (0, 1 o 2), facendolo 
+ * coincidere perfettamente con i valori dell'enum ZONE_AREA.
+ */
 #define get_zone(size) (((size) & 6) >> 1)
-// 15 in binario e' 1111 invertendolo mettiamo i bit dei metadati a 0000 cosi' avremo il numero di size reale
+
+/**
+ * @def get_size(size)
+ * @brief Estrae la dimensione reale del blocco isolandola dai bit di flag.
+ * 
+ * Poiché le allocazioni sono allineate a 16 byte, i 4 bit meno significativi 
+ * della dimensione reale sono sempre zero. L'allocatore sfrutta questo spazio 
+ * per immagazzinare metadati (es. stato di allocazione e tipo di zona). 
+ * Questa macro rimuove i flag temporanei per restituire la grandezza effettiva.
+ *
+ * @note Meccanismo bitwise: 15 in binario è 00001111. Invertendolo con ~ 
+ * si ottiene 11110000. L'operazione AND logica (&) azzera forzatamente i 4 bit 
+ * meno significativi (i flag) mantenendo intatta la size originale.
+ */
 #define get_size(size) ((size) & ~15)
-// macro per allineamento in memoria: il kernel e' molto piu' veloce a leggere la memoria "allineata"(la memoria e' allineata quando e' un multiplo di 16)
-// questa formula ci garantisce che qualsiasi allocazione venga richiesta, se non sara' un multiplo di 16 verra' arrotondata per eccesso rendendola allineata
-// la formula funziona in questo modo:
-// memoria per i miei metadati 16,  memoria richiesta 1
-// size = 17 => 17+15=32 (gia' allineato) => in binario 32 e' 00100000
-// & ~15 non ha effetto, perche' quei bit sono gia' a 0 e lascera' la size a 32
+
+/**
+ * @def ALIGN_16(size)
+ * @brief Arrotonda la dimensione richiesta al multiplo di 16 byte successivo.
+ * 
+ * L'allineamento della memoria a 16 byte è uno standard fondamentale (specialmente su 
+ * architetture a 64 bit) per garantire che qualsiasi tipo di dato inserito dall'utente 
+ * possa essere letto e scritto dalla CPU senza penalità di performance.
+ * 
+ * @note Meccanismo bitwise: aggiunge 15 (0xF) per spingere il valore oltre la soglia 
+ * del multiplo successivo, quindi applica una maschera AND con ~15 (che azzera i 4 bit 
+ * meno significativi) per far scattare l'indirizzo all'esatto multiplo di 16.
+ */
 #define ALIGN_16(size) (((size) + 15) & ~15)
 
-// dobbiamo allineare anche le pagine, per evitare sprechi di memoria.
-// esempio: creiamo una pagina che richiede 13000byte, anche il kernel allinea la memoria a secondo del sistema operativo
-// nel nostro caso sysconf(_SC_PAGESIZE) = 4096 quindi le pagine saranno di questa grandezza.
-// se noi abbiamo bisogno di 13000byte il kernel non ci puo' dare 2 pagine e un terzo ma ce ne dara' 3.
-// senza questa formula, noi useremo solo 13000byte, non utilizzando il resto della memoria
-// con questa formula invece, verra' arrotondato sempre a un multiplo di 4096, in questo esempio 16384byte.
-// quando creeremo le pagine, nella chiamata a mmap, avremo qualcosa del genere ALIGN_PAGES(size_richiesta, sysconf(_SC_PAGESIZE))
-#define ALIGN_PAGES(size, aligment) (((size) + (aligment - 1)) & ~(aligment - 1))
+/**
+ * @def ALIGN_PAGES(size, alignment)
+ * @brief Arrotonda la memoria richiesta a un multiplo della dimensione della pagina del sistema.
+ * 
+ * Previene sprechi di memoria quando mmap richiede spazio. Ad esempio, se 
+ * sysconf(_SC_PAGESIZE) restituisce 4096 byte e vengono richiesti 13000 byte, 
+ * la macro arrotonderà l'allocazione a 16384 byte (4 pagine intere).
+ */
+#define ALIGN_PAGES(size, alignment) (((size) + (alignment - 1)) & ~(alignment - 1))
 
-// Spazio totale = sizeof(t_zone=>32) + (100 * [Dimensione massima del singolo blocco])
+/**
+ * @def LIMIT_TINY_ZONE_AREA
+ * @brief Limite massimo in byte per le allocazioni di tipo TINY.
+ * 
+ * Secondo le specifiche del progetto, una zona deve poter contenere almeno 100 
+ * allocazioni della sua dimensione massima. Lo spazio mappato per l'intera zona 
+ * sarà quindi calcolato a runtime in base a questa costante.
+ */
 # define LIMIT_TINY_ZONE_AREA 128
+
+/**
+ * @def LIMIT_SMALL_ZONE_AREA
+ * @brief Limite massimo in byte per le allocazioni di tipo SMALL.
+ */
 # define LIMIT_SMALL_ZONE_AREA 512
 
 
+/**
+ * @def MALLOC_ENV_VARIABLE
+ * @brief Variabile d'ambiente utilizzata per attivare l'output di debug.
+ */
 # define MALLOC_ENV_VARIABLE "MALLOC_DEBUG"
+
+/**
+ * @def DEBUG_LOG_STR(msg)
+ * @brief Stampa una stringa di debug solo se la modalità di debug è attiva.
+ * 
+ * @note Utilizza il costrutto `do { ... } while(0)` per garantire che la macro 
+ * venga espansa in modo sicuro e compatto, specialmente quando inserita in 
+ * istruzioni condizionali (if/else) senza parentesi graffe.
+ */
 # define DEBUG_LOG_STR(msg) \
     do{ \
         if (malloc_zones.debug_mode){ \
@@ -51,6 +138,10 @@
         } \
     } while(0)
 
+/**
+ * @def DEBUG_LOG_HEX(hex)
+ * @brief Stampa un indirizzo in formato esadecimale (se il debug è attivo).
+ */
 # define DEBUG_LOG_HEX(hex) \
     do{ \
         if (malloc_zones.debug_mode){ \
@@ -58,6 +149,10 @@
         } \
     } while(0)
 
+/**
+ * @def DEBUG_LOG_NBR(nbr)
+ * @brief Stampa un numero intero (se il debug è attivo).
+ */
 # define DEBUG_LOG_NBR(nbr) \
     do{ \
         if (malloc_zones.debug_mode){ \
@@ -65,45 +160,76 @@
         } \
     } while(0)
 
+
+/**
+ * @enum ZONE_AREA
+ * @brief Classificazione delle zone di memoria allocate.
+ * 
+ * I valori sono mappati per combaciare perfettamente con la logica bitwise: 
+ * 00 (TINY), 01 (SMALL) e 10 (LARGE). Questo permette di incorporare l'informazione 
+ * della zona direttamente nei bit meno significativi della grandezza del blocco.
+ */
 typedef enum{
-	TINY, //00
-	SMALL, //01
-	LARGE //10
+    TINY,  // 00
+    SMALL, // 01
+    LARGE  // 10
 } ZONE_AREA;
 
-/*typedef struct s_metadata{
-	unsigned int	is_free;
-	ZONE_AREA	 	zone_area;
-	size_t			size;
-}	t_metadata;*/
-
-//32 byte
+/**
+ * @struct s_block
+ * @brief Intestazione (metadata) di 32 byte che precede ogni blocco in memoria.
+ * 
+ * L'utilizzo della `union` è una tecnica di ottimizzazione architetturale (Memory Overlap):
+ * - Quando il blocco è **LIBERO**, lo spazio del payload viene sfruttato per immagazzinare 
+ *   i puntatori `next` e `back` della doubly-linked list (16 byte totali su 64-bit).
+ * - Quando il blocco è **OCCUPATO**, lo stesso spazio contiene esclusivamente i `data` dell'utente.
+ * 
+ * @note A causa dello spazio occupato dai puntatori, il payload minimo allocabile 
+ * sarà sempre implicitamente arrotondato ad almeno 16 byte. Questo previene la 
+ * sovrascrittura accidentale di blocchi adiacenti (e i conseguenti segfault) al 
+ * momento della deallocazione.
+ */
 typedef struct s_block{
-	size_t	size;
-	size_t	prev_size;
-	/* L'union indica al programma di usare lo stesso blocco di memoria sia per free_pointers che per data.
-    Questo mi servirà per fare in modo che, quando il blocco di memoria è libero, ci salvo dentro le informazioni sulla lista
-    dei blocchi liberi; quando è occupato, ci saranno i dati dell'utente.
-    Siccome i due puntatori pesano 8 byte ciascuno (16 byte in totale), per qualunque allocazione verrà richiesta, il payload
-    sarà di almeno 16 byte e mai di meno, per evitare di sovrascrivere dati adiacenti e causare segfault. */
-	union {
+    size_t  size;
+    size_t  prev_size;
+    union {
         struct {
             struct s_block *next;
             struct s_block *back;
         } free_pointers;
         char data[0];
     } payload;
-}	t_block;
+}   t_block;
 
-// il compilatore arrotonda 32 byte aggiungendo del padding, proprio per allineare e rendere il kernel piu' efficiente
+/**
+ * @struct s_zone
+ * @brief Intestazione posta all'inizio di ogni singola pagina mappata tramite mmap.
+ * 
+ * @note La grandezza dei campi interni ammonta a 28 byte (8+8+8+4). Il compilatore 
+ * inserisce automaticamente 4 byte di "padding" per portare la struttura a 32 byte. 
+ * Questo comportamento garantisce che le letture del kernel siano ottimizzate e che 
+ * il primo `s_block` situato subito dopo questa intestazione risulti perfettamente allineato.
+ */
 typedef struct s_zone{
-	size_t					zone_size;//8 byte
-	size_t					allocated_blocks;//8 byte
-	struct s_zone*			next_zone;//8 byte
-	ZONE_AREA				zone_area;//4 byte
-}	t_zone;
+    size_t                  zone_size;        // Grandezza totale dell'area allocata da mmap
+    size_t                  allocated_blocks; // Contatore dei blocchi attivi per capire quando un-mappare
+    struct s_zone*          next_zone;        // Puntatore alla successiva pagina della stessa categoria
+    ZONE_AREA               zone_area;        // Identificatore della zona
+}   t_zone;
 
-
+/**
+ * @struct s_malloc_zones
+ * @brief Gestore dello stato globale dell'allocatore di memoria.
+ * 
+ * Struttura centralizzata che contiene tutti i riferimenti essenziali per il 
+ * funzionamento della libreria: le liste delle pagine fisiche mappate, i puntatori 
+ * in cima alle liste di blocchi liberi (per la ricerca veloce in O(N)) e le dimensioni 
+ * delle pagine fisiche calcolate a runtime dal sistema.
+ * 
+ * @note Il `mutex` garantisce la thread-safety della libreria (es. in programmi 
+ * concorrenti complessi gestiti tramite LD_PRELOAD) prevenendo race condition su 
+ * letture e scritture dell'heap globale.
+ */
 typedef struct s_malloc_zones{
     t_zone          *tiny_zones;
     t_zone          *small_zones;
@@ -112,7 +238,7 @@ typedef struct s_malloc_zones{
     t_block         *first_tiny_block_free;
     t_block         *first_small_block_free;
 
-	size_t          system_pages_size;
+    size_t          system_pages_size;
     size_t          tiny_mmap_pages_size;
     size_t          small_mmap_pages_size;
 
@@ -147,10 +273,11 @@ void    initialize_free_block(t_block *new_free_block, size_t prev_size, size_t 
 void    return_memory_to_kernel(t_zone *assigned_zone);
 
 //zone_utils.c
-t_zone  *find_zone_by_ptr(void *ptr);
-t_zone  *get_zone_from_block(t_zone **head_zone, t_block *block);
-void    delete_zone_from_list(t_zone **head_zone, t_zone *zone_to_delete);
-void    initialize_zone(t_zone **head_zone, t_zone *new_zone, ZONE_AREA area, size_t zone_size);
+t_zone      *find_zone_by_ptr(void *ptr);
+t_zone      *get_zone_from_block(t_zone **head_zone, t_block *block);
+void        delete_zone_from_list(t_zone **head_zone, t_zone *zone_to_delete);
+void        initialize_zone(t_zone **head_zone, t_zone *new_zone, ZONE_AREA area, size_t zone_size);
+ZONE_AREA   get_zone_from_size(size_t size);
 
 //core
 void    *alloc_large_area(size_t block_size);

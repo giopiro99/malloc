@@ -1,6 +1,18 @@
 #include "../../includes/malloc_internal.h"
 #include <sys/mman.h>
 
+/**
+ * @brief Smantella un'intera zona restituendo la memoria al sistema operativo.
+ * 
+ * Viene invocata quando una pagina TINY o SMALL non contiene più blocchi allocati.
+ * Prima di invocare munmap, scansiona l'intera zona per rimuovere in modo pulito 
+ * tutti i blocchi liberi in essa contenuti dalle doubly-linked list globali, 
+ * prevenendo dangling pointers.
+ * 
+ * @param first_free_blocks Puntatore alla testa della free-list interessata.
+ * @param assigned_zone Puntatore alla zona da smantellare.
+ * @param end_zone Indirizzo di fine zona usato come limite per la scansione.
+ */
 static inline void  remove_all_free_blocks_and_delete_zone(t_block **first_free_blocks, t_zone *assigned_zone, void *end_zone){
     t_block *current_block = (t_block *)((char *)assigned_zone + sizeof(t_zone));
     t_zone  **head_zone =  assigned_zone->zone_area == TINY ? &malloc_zones.tiny_zones : &malloc_zones.small_zones;
@@ -17,6 +29,13 @@ static inline void  remove_all_free_blocks_and_delete_zone(t_block **first_free_
     return ;
 }
 
+/**
+ * @brief Esegue il coalescing in avanti (Forward Merge).
+ * 
+ * Verifica se il blocco fisicamente adiacente a destra è libero. In caso 
+ * affermativo, lo rimuove dalla free-list e ne ingloba la dimensione, 
+ * fondendo i due blocchi in uno solo per ridurre la frammentazione esterna.
+ */
 static inline void  try_to_merge_right_block(t_block **first_free_blocks, t_block *assigned_block, void *end_zone){
     t_block *next_block = (t_block *)((char *)assigned_block + get_size(assigned_block->size));
     if ((void *)next_block >= end_zone){
@@ -31,6 +50,15 @@ static inline void  try_to_merge_right_block(t_block **first_free_blocks, t_bloc
     assigned_block->size = get_size(assigned_block->size) + get_size(next_block->size);
 }
 
+/**
+ * @brief Esegue il coalescing all'indietro (Backward Merge).
+ * 
+ * Sfrutta il campo `prev_size` per localizzare il blocco fisicamente adiacente 
+ * a sinistra in tempo costante O(1). Se è libero, lo estrae dalla free-list, 
+ * sposta il puntatore principale all'indietro e somma le dimensioni.
+ * 
+ * @return void* Puntatore al nuovo blocco fuso (o al blocco originale se la fusione fallisce).
+ */
 static inline void  *try_to_merge_left_block(t_block **first_free_blocks, t_block *assigned_block, void *start_zone){
     if (assigned_block->prev_size == 0){
         return assigned_block;
@@ -53,6 +81,19 @@ static inline void  *try_to_merge_left_block(t_block **first_free_blocks, t_bloc
     return assigned_block ;
 }
 
+/**
+ * @brief Dealloca un blocco generico (TINY o SMALL) e tenta la deframmentazione.
+ * 
+ * Algoritmo principale di deallocazione:
+ * 1. Decrementa il contatore delle allocazioni attive della zona.
+ * 2. Se la zona è completamente vuota, la restituisce al kernel (munmap).
+ * 3. Altrimenti, tenta di fondere il blocco appena liberato con i suoi vicini 
+ *    destro e sinistro (coalescing) per creare il blocco libero più grande possibile.
+ * 4. Aggiorna i metadati e inserisce il blocco risultante nella free-list globale.
+ * 
+ * @param assigned_zone Puntatore alla zona contenente il blocco.
+ * @param ptr Puntatore al payload da liberare fornito dall'utente.
+ */
 void    try_free_generic_memory(t_zone *assigned_zone, void *ptr){
 
     t_block **first_free_blocks =  assigned_zone->zone_area == TINY ? &malloc_zones.first_tiny_block_free : &malloc_zones.first_small_block_free;
