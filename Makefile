@@ -27,7 +27,26 @@ $(OBJ_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+test: all
+	@$(MAKE) -C test
+
+t0: all
+	@$(MAKE) -C test t0
+
+t1: all
+	@$(MAKE) -C test t1
+
+t2: all
+	@$(MAKE) -C test t2
+
+t3: all
+	@$(MAKE) -C test t3
+
+t4: all
+	@$(MAKE) -C test t4
+
 clean:
+	@$(MAKE) -C test clean
 	rm -rf $(OBJ_DIR)
 
 fclean: clean

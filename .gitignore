@@ -2,4 +2,5 @@ obj
 obj/*
 .vscode
 malloc
-test*
+/test/bin/*
+libft_malloc*

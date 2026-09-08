@@ -1,4 +1,4 @@
-#include "includes/malloc.h"
+#include "../includes/malloc.h"
 #include <stdlib.h>
 
 static inline void init_ptr(char *p1, char *p2, char *p3, char *p4, char *p5, int size){
