@@ -48,9 +48,10 @@ void    test_large_malloc(){
     large_ptr1 = realloc(large_ptr1, 5000000);
     show_alloc_mem();
 
-    free_ptr(large_ptr, large_ptr1, large_ptr2, large_ptr3, large_ptr4, large_ptr5);
+    free_ptr(large_ptr, large_ptr1, NULL, NULL, large_ptr4, large_ptr5);
 
     show_alloc_mem();
+    show_free_mem();
 }
 
 void    test_small_malloc(){
@@ -67,7 +68,7 @@ void    test_small_malloc(){
     small_ptr1 = realloc(small_ptr1, 400);
     show_alloc_mem();
 
-    free_ptr(small_ptr, small_ptr1, small_ptr2, small_ptr3, small_ptr4, small_ptr5);
+    free_ptr(NULL, NULL, small_ptr2, small_ptr3, small_ptr4, small_ptr5);
 
     show_alloc_mem();
     show_free_mem();
@@ -87,7 +88,7 @@ void    test_tiny_malloc(){
     tiny_ptr = realloc(tiny_ptr, 50);
     show_alloc_mem();
 
-    free_ptr(tiny_ptr, tiny_ptr1, tiny_ptr2, tiny_ptr3, tiny_ptr4, tiny_ptr5);
+    free_ptr(NULL, NULL, tiny_ptr2, tiny_ptr3, tiny_ptr4, tiny_ptr5);
 
     show_alloc_mem();
     show_free_mem();

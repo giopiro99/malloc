@@ -162,5 +162,6 @@ void    print_nbr(size_t n);
 void    print_hex_address(void *ptr);
 void    show_alloc_mem();
 void    show_free_mem();
+void    show_alloc_mem_hex();
 
 #endif

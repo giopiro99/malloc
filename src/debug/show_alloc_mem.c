@@ -65,11 +65,13 @@ void    show_alloc_mem(){
         pthread_mutex_unlock(&malloc_zones.mutex);
         return ;
     }
+    print_str("==================SHOW ALLOC MEM==================\n\n");
     total_allocated += print_generic_zones(malloc_zones.tiny_zones, "TINY : ");
     total_allocated += print_generic_zones(malloc_zones.small_zones, "SMALL : ");
     total_allocated += print_large_zones();
     print_str("Total : ");
     print_nbr(total_allocated);
     print_str(" bytes\n\n");
+    print_str("==========================================================\n\n");
     pthread_mutex_unlock(&malloc_zones.mutex);
 }
