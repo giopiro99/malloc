@@ -10,7 +10,9 @@ void    try_free_large_ptr(t_zone *assigned_zone, void* ptr){
     else{
         DEBUG_LOG_STR("puntatore a payload errato indirizzo ptr=");
         DEBUG_LOG_HEX(ptr);
+        DEBUG_LOG_STR("\n");
         DEBUG_LOG_STR("indirizzo payload=");
         DEBUG_LOG_HEX(assigned_block->payload.data);
+        DEBUG_LOG_STR("\n");
     }
 }

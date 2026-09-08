@@ -10,7 +10,6 @@ void    *alloc_large_area(size_t block_size){
     void *ptr = mmap(NULL, aligned_page_size, PROT_READ | PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
     if (ptr == MAP_FAILED){
         DEBUG_LOG_STR("DEBUG: mmap fallita dentro alloc_large_area\n");
-        perror("mmap");
         errno = ENOMEM;
         return (NULL);
     }

@@ -17,7 +17,7 @@ void    print_nbr(size_t n){
         print_nbr(n / 10);
     }
 
-    write(1, &base[n % 10], 1);
+    write(STDOUT_FILENO, &base[n % 10], 1);
 }
 
 static void print_hex_recursive(unsigned long addr){
@@ -27,7 +27,7 @@ static void print_hex_recursive(unsigned long addr){
         print_hex_recursive(addr / 16);
     }
 
-    write(1, &base[addr % 16], 1);
+    write(STDOUT_FILENO, &base[addr % 16], 1);
 
 }
 
@@ -38,7 +38,7 @@ void    print_hex_address(void *ptr){
 
     unsigned long addr = (unsigned long)ptr;
 
-    write(1, "0x", 2);
+    write(STDOUT_FILENO, "0x", 2);
     if(addr == 0){
         write(1, "0", 1);
         return ;

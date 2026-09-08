@@ -1,11 +1,12 @@
 #include "../includes/malloc_internal.h"
+#include "../includes/malloc.h"
+#include <stdint.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <sys/mman.h>
 #include <stddef.h>
 #include <unistd.h>
-
 
 g_malloc_zones  malloc_zones = {
     .mutex = PTHREAD_MUTEX_INITIALIZER,
@@ -21,7 +22,7 @@ __attribute__((destructor)) void check_leaks() {
     }
 
     if (has_leaks) {
-        DEBUG_LOG_STR("⚠️ LEAK RILEVATI ⚠️\n");
+        print_str("⚠️ LEAK RILEVATI ⚠️\n");
         show_alloc_mem();
     } else {
         DEBUG_LOG_STR("✅ Nessun leak rilevato.\n");
@@ -56,8 +57,9 @@ void    *malloc(size_t size){
     
     pthread_mutex_lock(&malloc_zones.mutex);
 
-    if (size == 0){
+    if (size >= __SIZE_MAX__ - sizeof(t_block) - sizeof(t_zone)){
         pthread_mutex_unlock(&malloc_zones.mutex);
+        DEBUG_LOG_STR("Allocazione invalida rilevata\n");
         return (NULL);
     }
 
@@ -71,13 +73,7 @@ void    *malloc(size_t size){
     if (is_large_area(size)){
         final_ptr = alloc_large_area(block_size);
     }
-
-    if (final_ptr){
-        pthread_mutex_unlock(&malloc_zones.mutex);
-        return (final_ptr);
-    }
-
-    if (is_tiny_area(size)){
+    else if (is_tiny_area(size)){
         final_ptr = request_generic_memory(&malloc_zones.tiny_zones,  
             &malloc_zones.first_tiny_block_free, block_size, TINY);
     }

@@ -1,4 +1,49 @@
 #include "../../includes/malloc_internal.h"
+#include <unistd.h>
+
+static inline void  print_hex_byte(unsigned char c){
+    char    *base = "0123456789ABCDEF";
+
+    write(STDOUT_FILENO, &base[c / 16], 1);
+
+    write(STDOUT_FILENO, &base[c % 16], 1);
+}
+
+static inline void  print_hex_payload(t_block *current_block, size_t payload_size){
+    unsigned char   *data = (unsigned char *)current_block->payload.data;
+    size_t  print_limit = payload_size > 32 ? 32 : payload_size;
+    
+    for (size_t i = 0; i < print_limit; i += 16){
+        print_str("      ");
+        print_hex_address(&data[i]);
+        print_str(": ");
+        
+        size_t chunk_end = (i + 16 < print_limit) ? (i + 16) : print_limit;
+        
+        for (size_t j = i; j < chunk_end; j++){
+            print_hex_byte(data[j]);
+            print_str(" ");
+        }
+        
+        for (size_t j = chunk_end - i; j < 16; j++) {
+            print_str("   ");
+        }
+        
+        print_str(" |");
+        
+        for (size_t j = i; j < chunk_end; j++){
+            if (data[j] >= 32 && data[j] <= 126)
+                write(STDOUT_FILENO, &data[j], 1);
+            else
+                write(STDOUT_FILENO, ".", 1);
+        }
+        print_str("|\n");
+    }
+
+    if (payload_size > 32){
+        print_str("      .....truncated\n");
+    }
+}
 
 static inline size_t  print_generic_zones(t_zone *head_zone, char *label){
     size_t  total_allocated = 0;
@@ -20,6 +65,8 @@ static inline size_t  print_generic_zones(t_zone *head_zone, char *label){
                 print_str(" : ");
                 print_nbr(payload_size);
                 print_str("\n");
+
+                print_hex_payload(current_block, payload_size);
 
                 total_allocated += payload_size;
             }
@@ -49,6 +96,8 @@ static inline size_t  print_large_zones(){
             print_str(" : ");
             print_nbr(payload_size);
             print_str("\n");
+            
+            print_hex_payload(current_block, payload_size);
 
             total_allocated += payload_size;
         }

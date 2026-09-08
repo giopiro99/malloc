@@ -1,4 +1,3 @@
-#include <stddef.h>
 #include <string.h>
 #include "../includes/malloc_internal.h"
 #include "../includes/malloc.h"
@@ -6,14 +5,14 @@
 static inline bool  is_edge_case(void **ptr, size_t size){
     if (ptr != NULL && size == 0){
 
-        DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr");
+        DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr\n");
         free(*ptr);
         *ptr = NULL;
         return (true);
     }
 
     if (ptr == NULL){
-        DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE");
+        DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE\n");
         *ptr = malloc(size);
         return (true);
     }
@@ -90,6 +89,49 @@ static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, s
     return (false);
 }
 
+static inline ZONE_AREA  get_area_from_size(size_t size){
+    if (is_tiny_area(size)) return TINY;
+
+    if (is_small_area(size)) return SMALL;
+
+    return (LARGE);
+}
+
+static inline void  reduce_ptr(void **ptr, t_zone *assigned_zone, t_block *assigned_block, size_t old_user_size, size_t new_size){
+    ZONE_AREA new_area = get_area_from_size(new_size);
+    ZONE_AREA old_area = get_area_from_size(old_user_size);
+
+    if (new_area == old_area){
+        size_t  required_old_size = ALIGN_16(old_user_size + sizeof(t_block));
+        size_t  required_new_size = ALIGN_16(new_size + sizeof(t_block));
+        if (required_old_size - required_new_size <= sizeof(t_block)){
+            return ;
+        }
+
+        initialize_block(assigned_block, assigned_block->prev_size, new_size, new_area);
+
+        t_block *new_free_block = (t_block *)((char *)assigned_block + required_new_size);
+        void    *end_zone = (void *)((char *)assigned_zone + assigned_zone->zone_size);
+        
+        if ((void *)new_free_block < end_zone){
+            t_block **first_free_block = new_area == TINY ? &malloc_zones.first_tiny_block_free : &malloc_zones.first_small_block_free;
+            size_t  new_free_block_size = required_old_size - required_new_size - sizeof(t_block);
+            initialize_free_block(new_free_block, required_new_size, new_free_block_size, new_area); 
+            add_new_free_block(first_free_block, new_free_block);
+        }
+    }
+    else{
+        pthread_mutex_unlock(&malloc_zones.mutex);
+        void    *new_ptr = malloc(new_size);
+        if (!new_ptr){
+            return ;
+        }
+        memcpy(new_ptr, *ptr, new_size);
+        free(*ptr);
+        *ptr = new_ptr;
+    }
+}
+
 void    *realloc(void *ptr, size_t size){
     
     if (is_edge_case(&ptr, size)){
@@ -112,7 +154,7 @@ void    *realloc(void *ptr, size_t size){
 
     size_t  old_user_size = get_size(assigned_block->size) - sizeof(t_block);
     if (size <= old_user_size){
-        pthread_mutex_unlock(&malloc_zones.mutex);
+        reduce_ptr(&ptr, assigned_zone, assigned_block, old_user_size, size);
         return (ptr);
     }
 

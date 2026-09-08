@@ -1,41 +1,38 @@
-NAME    = malloc
+ifeq ($(HOSTTYPE),)
+HOSTTYPE := $(shell uname -m)_$(shell uname -s)
+endif
+
+NAME    = libft_malloc_$(HOSTTYPE).so
+SYMLINK = libft_malloc.so
 
 SRC_DIR = src
 OBJ_DIR = obj
 
-# Definisci le tue cartelle
 SRC_DIRS = $(SRC_DIR) $(SRC_DIR)/core $(SRC_DIR)/utils $(SRC_DIR)/debug
 
-# Cerca tutti i .c in quelle cartelle
-SRCS    = main.c $(foreach dir, $(SRC_DIRS), $(wildcard $(dir)/*.c))
+SRCS    = $(foreach dir, $(SRC_DIRS), $(wildcard $(dir)/*.c))
 
-# Trasforma i percorsi .c in obj/.o (es: src/core/file.c -> obj/src/core/file.o)
 OBJS    = $(patsubst %.c, $(OBJ_DIR)/%.o, $(SRCS))
 
 CC      = cc
-CFLAGS  = -Wall -Werror -Wextra -g3 -lpthread
-
-VAL     = valgrind --leak-check=full --track-origins=yes
+CFLAGS  = -Wall -Werror -Wextra -g3 -fPIC -pthread
 
 all: $(NAME)
 
 $(NAME): $(OBJS)
-	$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
+	$(CC) -shared $(OBJS) -o $(NAME)
+	ln -sf $(NAME) $(SYMLINK)
 
-# Crea dinamicamente le sottocartelle dentro obj/ usando $(dir $@)
 $(OBJ_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-
-run: $(NAME)
-	./$(NAME)
 
 clean:
 	rm -rf $(OBJ_DIR)
 
 fclean: clean
-	rm -rf $(NAME)
+	rm -rf $(NAME) $(SYMLINK)
 
 re: fclean all
 
-.PHONY: all clean fclean re run debug val
+.PHONY: all clean fclean re
