@@ -9,17 +9,16 @@
  * Se ptr è NULL, realloc si comporta come malloc().
  */
 static inline bool  is_edge_case(void **ptr, size_t size){
-    if (ptr != NULL && size == 0){
-
-        DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr\n");
-        free(*ptr);
-        *ptr = NULL;
+    if (*ptr == NULL){
+        DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE\n");
+        *ptr = malloc(size);
         return (true);
     }
 
-    if (ptr == NULL){
-        DEBUG_LOG_STR("realloc chiamata con ptr NULL alloco SIZE\n");
-        *ptr = malloc(size);
+    if (size == 0){
+        DEBUG_LOG_STR("realloc chiamata con ptr valido e size == 0, LIBERO ptr\n");
+        free(*ptr);
+        *ptr = NULL;
         return (true);
     }
     return (false);
@@ -124,45 +123,49 @@ static inline bool  try_expand(t_zone *assigned_zone, t_block *assigned_block, s
 /**
  * @brief Riduce le dimensioni di un blocco precedentemente allocato.
  * 
- * Se la nuova dimensione appartiene a una categoria inferiore (es. da SMALL a TINY), 
- * il blocco viene riallocato completamente altrove per rispettare i vincoli di zona[cite: 1].
- * Se rimane nella stessa categoria, il blocco viene ridimensionato sul posto e 
- * lo spazio in eccesso in coda viene convertito in un nuovo blocco libero[cite: 1], 
- * riducendo la frammentazione interna.
+ * Se la nuova dimensione appartiene a una categoria diversa da quella della zona 
+ * (es. da SMALL a TINY), il blocco viene riallocato altrove.
+ * Se rimane nella stessa categoria, viene ridimensionato sul posto e lo spazio in 
+ * eccesso in coda diventa un nuovo blocco libero. I blocchi LARGE restano come sono: 
+ * hanno una mmap dedicata e non usano la free-list.
+ * 
+ * @note Va chiamata con il mutex acquisito e lo rilascia sempre prima di uscire, 
+ * come handle_base_case(): malloc() e free() devono poterlo acquisire a loro volta.
+ * 
+ * @return void* Puntatore al blocco ridotto (quello originale se resta sul posto).
  */
-static inline void  reduce_ptr(void **ptr, t_zone *assigned_zone, t_block *assigned_block, size_t old_user_size, size_t new_size){
-    ZONE_AREA new_area = get_zone_from_size(new_size);
-    ZONE_AREA old_area = get_zone_from_size(old_user_size);
+static inline void  *reduce_ptr(void *ptr, t_zone *assigned_zone, t_block *assigned_block, size_t new_size){
+    ZONE_AREA   area = assigned_zone->zone_area;
 
-    if (new_area == old_area){
-        size_t  required_old_size = ALIGN_16(old_user_size + sizeof(t_block));
-        size_t  required_new_size = ALIGN_16(new_size + sizeof(t_block));
-        if (required_old_size - required_new_size <= sizeof(t_block)){
-            return ;
-        }
-
-        initialize_block(assigned_block, assigned_block->prev_size, new_size, new_area);
-
-        t_block *new_free_block = (t_block *)((char *)assigned_block + required_new_size);
-        void    *end_zone = (void *)((char *)assigned_zone + assigned_zone->zone_size);
-        
-        if ((void *)new_free_block < end_zone){
-            t_block **first_free_block = new_area == TINY ? &malloc_zones.first_tiny_block_free : &malloc_zones.first_small_block_free;
-            size_t  new_free_block_size = required_old_size - required_new_size - sizeof(t_block);
-            initialize_free_block(new_free_block, required_new_size, new_free_block_size, new_area); 
-            add_new_free_block(first_free_block, new_free_block);
-        }
-    }
-    else{
+    if (get_zone_from_size(new_size) != area){
         pthread_mutex_unlock(&malloc_zones.mutex);
         void    *new_ptr = malloc(new_size);
         if (!new_ptr){
-            return ;
+            return (ptr);
         }
-        memcpy(new_ptr, *ptr, new_size);
-        free(*ptr);
-        *ptr = new_ptr;
+        memcpy(new_ptr, ptr, new_size);
+        free(ptr);
+        return (new_ptr);
     }
+
+    // dimensioni dei blocchi interi: header compreso, allineate a 16 byte
+    size_t  old_block_size = get_size(assigned_block->size);
+    size_t  new_block_size = ALIGN_16(new_size + sizeof(t_block));
+
+    // sotto questa soglia l'avanzo non puo' diventare un blocco libero utile
+    if (area != LARGE && old_block_size - new_block_size > sizeof(t_block)){
+        t_block **first_free_block = area == TINY ? &malloc_zones.first_tiny_block_free : &malloc_zones.first_small_block_free;
+        t_block *new_free_block = (t_block *)((char *)assigned_block + new_block_size);
+
+        initialize_block(assigned_block, assigned_block->prev_size, new_block_size, area);
+        initialize_free_block(new_free_block, new_block_size, old_block_size - new_block_size, area);
+        add_new_free_block(first_free_block, new_free_block);
+        // il blocco successivo deve sapere quanto e' grande il nuovo vicino di sinistra
+        try_to_update_prev_size(new_free_block, assigned_zone);
+    }
+
+    pthread_mutex_unlock(&malloc_zones.mutex);
+    return (ptr);
 }
 
 /**
@@ -183,6 +186,12 @@ void    *realloc(void *ptr, size_t size){
         return (ptr);
     }
 
+    // Stesso controllo di malloc(): senza, size + header andrebbe in overflow
+    if (size >= __SIZE_MAX__ - sizeof(t_block) - sizeof(t_zone)){
+        DEBUG_LOG_STR("Riallocazione invalida rilevata\n");
+        return (NULL);
+    }
+
     pthread_mutex_lock(&malloc_zones.mutex);
 
     t_zone  *assigned_zone = find_zone_by_ptr(ptr);
@@ -199,8 +208,7 @@ void    *realloc(void *ptr, size_t size){
 
     size_t  old_user_size = get_size(assigned_block->size) - sizeof(t_block);
     if (size <= old_user_size){
-        reduce_ptr(&ptr, assigned_zone, assigned_block, old_user_size, size);
-        return (ptr);
+        return (reduce_ptr(ptr, assigned_zone, assigned_block, size));
     }
 
     void    *final_ptr = NULL;

@@ -25,6 +25,7 @@ blocco:  [ size + flag | prev_size | dati utente ]
 - **Puntatori nel payload:** in un blocco libero, i puntatori `next` e `back` della free list occupano lo spazio dei dati utente, tramite una `union`.
 - **First-fit con split:** si usa il primo blocco libero abbastanza grande. Se avanza spazio, il resto diventa un nuovo blocco libero.
 - **Coalescing:** `free` unisce il blocco con i vicini liberi. `prev_size` permette di raggiungere quello precedente in O(1).
+- **`realloc` sul posto:** quando può, riduce il blocco o lo estende nel vicino libero, evitando copie e nuove `mmap`.
 - **Memoria restituita al kernel:** quando una zona non ha più blocchi occupati, viene liberata con `munmap`.
 - **Concorrenza:** un unico mutex globale, inizializzato staticamente, protegge lo stato dell'allocatore.
 
@@ -64,7 +65,7 @@ LD_LIBRARY_PATH=. ./programma
 
 ## Stato
 
-`malloc` e `free` sono completi. `realloc` è in revisione: la riduzione sul posto e il caso `realloc(NULL, size)` sono da correggere. `calloc` non è implementata.
+`malloc`, `free` e `realloc` sono completi. `calloc` non è implementata.
 
 ## Struttura
 
