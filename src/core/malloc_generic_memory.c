@@ -28,7 +28,6 @@ static inline void    *request_new_page(t_zone **head_zone, t_block **first_free
         DEBUG_LOG_STR("errore in mmap per zona tiny/small:\nblocco richiesto=");
         DEBUG_LOG_NBR(block_size);
         errno = ENOMEM;
-        perror("mmap");
         return (NULL);
     }
 

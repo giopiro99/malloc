@@ -110,6 +110,15 @@ void    try_free_generic_memory(t_zone *assigned_zone, void *ptr){
         return;
     }
 
+    // Doppio free: va fermato prima di toccare il contatore, altrimenti la zona 
+    // potrebbe essere smantellata con blocchi ancora in uso
+    if (is_free(assigned_block->size)){
+        DEBUG_LOG_STR("doppio free rilevato, indirizzo ptr=");
+        DEBUG_LOG_HEX(ptr);
+        DEBUG_LOG_STR("\n");
+        return ;
+    }
+
     assigned_zone->allocated_blocks--;
     if (assigned_zone->allocated_blocks == 0){
         remove_all_free_blocks_and_delete_zone(first_free_blocks, assigned_zone, end_zone);

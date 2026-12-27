@@ -3,9 +3,9 @@
 /**
  * @brief Rimuove un blocco dalla lista dei blocchi liberi in tempo costante O(1).
  * 
- * Sfruttando i puntatori `next` e `back` immagazzinati nel payload del blocco stesso[cite: 1], 
+ * Sfruttando i puntatori `next` e `back` immagazzinati nel payload del blocco stesso, 
  * la funzione ricollega i nodi adiacenti isolando il blocco corrente. Se il blocco 
- * da rimuovere è la testa della lista, aggiorna il puntatore principale[cite: 1].
+ * da rimuovere è la testa della lista, aggiorna il puntatore principale.
  * 
  * @param first_free_block Puntatore alla testa della free-list della zona (TINY o SMALL).
  * @param block Il blocco da estrarre dalla lista.
@@ -56,7 +56,7 @@ void    add_new_free_block(t_block **first_free_block, t_block *new_free_block){
  * 
  * Imposta le dimensioni e applica le maschere bit a bit per azzerare il flag 
  * di allocazione (set_free) e codificare la corretta area di appartenenza 
- * (set_zone) nei bit meno significativi[cite: 1].
+ * (set_zone) nei bit meno significativi.
  * 
  * @param new_free_block Puntatore all'header del blocco da formattare.
  * @param prev_size Dimensione del blocco fisicamente precedente.

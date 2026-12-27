@@ -59,9 +59,9 @@ static inline void  merge_next_block(t_block **first_free_block, t_block *assign
  * @brief Assorbe un frammento del blocco libero adiacente durante un'espansione.
  * 
  * Se lo spazio del blocco libero adiacente è maggiore del necessario, viene 
- * diviso (split)[cite: 1]. La parte necessaria viene annessa al blocco corrente, 
+ * diviso (split). La parte necessaria viene annessa al blocco corrente, 
  * mentre il residuo viene riformattato come nuovo blocco libero e reinserito 
- * nella free-list globale[cite: 1].
+ * nella free-list globale.
  */
 static inline void  split_next_block(t_block **first_free_block, t_zone *assigned_zone, t_block *assigned_block,
     t_block *next_block, size_t sum_size, size_t required_size, ZONE_AREA area){
@@ -78,9 +78,9 @@ static inline void  split_next_block(t_block **first_free_block, t_zone *assigne
  * @brief Tenta di espandere il blocco fondendolo con lo spazio libero adiacente.
  * 
  * Core optimization: controlla se il blocco fisicamente successivo è libero e 
- * ha abbastanza spazio per soddisfare la nuova dimensione[cite: 1]. Questo evita 
+ * ha abbastanza spazio per soddisfare la nuova dimensione. Questo evita 
  * le costose chiamate di sistema (mmap) e le copie lineari di memoria (memcpy).
- * L'ottimizzazione è disabilitata per le zone LARGE[cite: 1], che per design 
+ * L'ottimizzazione è disabilitata per le zone LARGE, che per design 
  * richiedono sempre riallocazioni dedicate.
  * 
  * @return true se l'espansione in-place ha avuto successo, false altrimenti.
@@ -201,7 +201,8 @@ void    *realloc(void *ptr, size_t size){
     }
 
     t_block *assigned_block = find_block_by_ptr(assigned_zone, ptr);
-    if (assigned_block == NULL){
+    // un blocco gia' liberato non si puo' ridimensionare
+    if (assigned_block == NULL || is_free(assigned_block->size)){
         pthread_mutex_unlock(&malloc_zones.mutex);
         return (NULL);
     }
