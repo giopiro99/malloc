@@ -65,7 +65,7 @@ LD_LIBRARY_PATH=. ./programma
 
 ## Stato
 
-`malloc`, `free` e `realloc` sono completi. `calloc` non è implementata.
+`malloc`, `free` e `realloc` sono completi.
 
 ## Struttura
 
